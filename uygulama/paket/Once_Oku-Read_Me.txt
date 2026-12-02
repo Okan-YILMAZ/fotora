@@ -1,4 +1,4 @@
-FOTORA 1.0
+FOTORA 1.0.1
 
 Ücretsiz ve açık kaynak (Apache 2.0). / Free and open source (Apache 2.0).
 

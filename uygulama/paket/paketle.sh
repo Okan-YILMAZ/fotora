@@ -23,7 +23,7 @@ cat > "$A/Contents/Info.plist" <<P
 <key>CFBundleExecutable</key><string>Fotora</string>
 <key>CFBundleIconFile</key><string>Fotora</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleShortVersionString</key><string>1.0.1</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>CFBundleDevelopmentRegion</key><string>tr</string>

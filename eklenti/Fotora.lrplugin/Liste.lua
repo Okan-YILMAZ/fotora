@@ -39,6 +39,23 @@ local function yerineKoy(gecici, hedef)
     error('Dosya taşınamadı: ' .. hedef)
 end
 
+local ANAHTARLAR = { 'uuid', 'path', 'fileFormat', 'isVirtualCopy' }
+
+-- Bir parti kare için LrC'den bilgi okur. LrC bazı karelerde (ana dosya kaydı eksik/bozuk, ör. LrC 16.0.1'de
+-- "attempt to index field 'rootFile' (a nil value)") hata verip tüm partiyi düşürüyordu. Önce toplu denenir;
+-- hata olursa kareler tek tek okunur, okunamayanın karşılığı nil kalır (çağıran atlar ve sayar).
+local function okuParti(catalog, parti)
+    local ok, md = LrTasks.pcall(catalog.batchGetRawMetadata, catalog, parti, ANAHTARLAR)
+    if ok and type(md) == 'table' then return md end
+    local sonuc = {}
+    for _, p in ipairs(parti) do
+        local ok1, m1 = LrTasks.pcall(catalog.batchGetRawMetadata, catalog, { p }, ANAHTARLAR)
+        if ok1 and type(m1) == 'table' and m1[p] then sonuc[p] = m1[p] end
+        LrTasks.yield()
+    end
+    return sonuc
+end
+
 local M = {}
 -- Aynı anda iki eşitleme olmasın: kurulumda açılış eşitlemesi (Baslat.lua) ile menüden eşitleme çakışınca
 -- aynı geçici dosyayı yazıp birbirinin dosyasını taşıyordu (Mac Mini, 10 Ekim 2026: "Dosya taşınamadı").
@@ -92,6 +109,7 @@ function M.hazirla(context, sessiz)
     local sayi = { toplam = #kareler, sanal = 0, video = 0, yazilan = 0 }
     local sanallar = {}
     local tOkuma = 0
+    local atlanan = 0
 
     for bas = 1, #kareler, PARTI do
         if ilerleme:isCanceled() then
@@ -102,11 +120,14 @@ function M.hazirla(context, sessiz)
         local parti = {}
         for i = bas, math.min(bas + PARTI - 1, #kareler) do parti[#parti + 1] = kareler[i] end
         local ta = LrDate.currentTime()
-        local md = catalog:batchGetRawMetadata(parti, { 'uuid', 'path', 'fileFormat', 'isVirtualCopy' })
+        local md = okuParti(catalog, parti)
         tOkuma = tOkuma + (LrDate.currentTime() - ta)
         for _, p in ipairs(parti) do
             local m = md[p]
-            if m.fileFormat == 'VIDEO' then
+            if not m then
+                -- LrC bu karenin bilgisini vermedi (ör. "attempt to index field 'rootFile'"): atla, listeyi durdurma.
+                atlanan = atlanan + 1
+            elseif m.fileFormat == 'VIDEO' then
                 sayi.video = sayi.video + 1
             elseif m.isVirtualCopy then
                 sayi.sanal = sayi.sanal + 1
@@ -125,7 +146,8 @@ function M.hazirla(context, sessiz)
     local t2 = LrDate.currentTime()
     for _, x in ipairs(sanallar) do
         local p, m = x[1], x[2]
-        local asil = p:getRawMetadata('masterPhoto')
+        local okA, asil = LrTasks.pcall(p.getRawMetadata, p, 'masterPhoto')
+        if not okA then asil = nil end
         f:write('{"yerel":', p.localIdentifier, ',"uuid":', js(m.uuid), ',"yol":', js(m.path), ',"bicim":', js(m.fileFormat),
             ',"sanal":true,"asil_uuid":', js(asil and asil:getRawMetadata('uuid')), '}\n')
     end
@@ -143,6 +165,7 @@ function M.hazirla(context, sessiz)
     o:close()
     yerineKoy(LrPathUtils.child(klasor, 'liste.json' .. ek), LrPathUtils.child(klasor, 'liste.json'))
 
+    if atlanan > 0 then gunluk(string.format('uyarı: %d karenin bilgisi LrC\'den okunamadı, listeye alınmadı', atlanan)) end
     gunluk(string.format('eşitleme bitti: liste yeniden yazıldı (%.1f sn)', t3 - t0))
     ilerleme:done()
     -- Onay penceresi yok: Fotora uygulaması listeyi görüp kendiliğinden ilerler.

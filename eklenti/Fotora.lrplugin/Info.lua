@@ -18,5 +18,5 @@ return {
         { title = 'Sync Photo List', file = 'KareListesi.lua' },
     },
 
-    VERSION = { major = 1, minor = 0, revision = 0, build = 1, display = '1.0' }, -- uygulamanın sürümüyle (paketle.sh) aynı tutulur
+    VERSION = { major = 1, minor = 0, revision = 1, build = 1, display = '1.0.1' }, -- uygulamanın sürümüyle (paketle.sh) aynı tutulur
 }
